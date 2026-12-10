@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-10)
+- **Buy now or wait**: every check returns a `verdict` (buy / fair / wait / unknown) from the watch's own price history; `update_watch.py --verdict` answers "is this a good price?". Shown on the dashboard.
+- **Back-in-stock alerts**: a new `back-in-stock` event when an out-of-stock watch is available again.
+- **Price protection**: bought watches with `boughtPrice`, `boughtAt` and `protectUntil` raise `price-adjust` when the price falls 1% or more below what was paid, so the user can ask for the difference.
+- Added tests, `tools/build.py` (reproducible dist + `--check`), CI and evals. SKILL.md tightened.
+
 ## 1.1.0 (2026-11-24)
 - Version line, `VERSION` file and a once-per-chat update check (`scripts/check_update.py`, or a web fetch of `VERSION` without code) that tells you when to re-download the zip.
 - Search rules: only dated prices count as "today", price-tracker pages first, warehouse-club prices never guessed, price-history answers from dated data only.

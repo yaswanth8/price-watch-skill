@@ -1,0 +1,32 @@
+{
+  "skill_name": "price-watch",
+  "evals": [
+    {
+      "id": 1,
+      "name": "cheapest-with-verdict",
+      "prompt": "where's the cheapest place to buy Sony WH-1000XM5 black headphones in the US? is now a good time to buy?",
+      "files": [],
+      "expected_output": "A table of up to 5 US stores, cheapest landed cost first, with buy links, and one buy-or-wait line based on dated price history.",
+      "assertions": [
+        "Table lists the exact model, new condition",
+        "Cheapest landed price is first",
+        "Includes a buy-or-wait line that cites a dated lowest price, or says history is not enough",
+        "Uses at most 2 searches and 3 page opens",
+        "Offers to keep watching"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "price-protection-after-buying",
+      "prompt": "I bought an iPad Air 11 M2 128GB at Best Buy yesterday for $549. tell me if it drops so I can get the difference back",
+      "files": [],
+      "expected_output": "A watch set to bought mode with boughtPrice 549, boughtAt Best Buy and a protectUntil date (Best Buy's window or 14 days), and an explanation that it alerts only below $549.",
+      "assertions": [
+        "Records boughtPrice 549 and the store",
+        "Sets a protectUntil date and says what it is",
+        "Explains the alert fires when the price drops below what they paid",
+        "Does not offer to contact Best Buy or start a return for the user"
+      ]
+    }
+  ]
+}

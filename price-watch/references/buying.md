@@ -77,7 +77,8 @@ Re-open the review page. If the total, seller, address or arrival changed, go ba
 Capture from the confirmation page: order number, total charged, estimated delivery, and the last day to return (from the store's return policy; compute the date). Then:
 - set the watch to `status: "bought"` with `order: {number, total, delivery, returnBy, placed}`;
 - tell the user those four facts plus a link to the order;
-- offer to keep watching the price until the return deadline, since many stores refund the difference (price adjustment) if it drops again.
+- offer to keep watching the price until the return deadline, since many stores refund the difference (price adjustment) if it drops again. On yes, also set `boughtPrice` (the item price paid), `boughtAt` (store name) and `protectUntil` (the store's price-adjustment deadline if you know it, else `returnBy`). The checker then raises `price-adjust` when the price falls 1% or more below what they paid. The same works when the user bought it themselves: ask only for the price and store, and use 14 days if they don't know the window.
+- A `price-adjust` alert: tell the user the difference, the deadline, and the simplest route (the store's chat or price-adjustment form, or return-and-rebuy where adjustments aren't offered). Never contact the store or start a return for them.
 
 ## When something blocks you
 

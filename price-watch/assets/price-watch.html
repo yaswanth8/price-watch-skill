@@ -215,6 +215,8 @@ input.num { width: 110px; font-family: var(--mono) }
     facts.append(f('Alert at', typeof w.target === 'number' ? fmt(w.target, cur) : 'New low'), f('Lowest seen', fmt(w.lowest, cur)),
       gap == null ? f('Stores in stock', nOffers ? String(nOffers) : '–') : f(gap <= 0 ? 'Under target' : 'To target', fmt(Math.abs(gap), cur)));
     li.append(facts);
+    if (w.verdict && w.verdict.why && w.status !== 'bought') li.append(el('p', 'sub', ({ buy: 'Good time to buy. ', wait: 'Maybe wait. ', fair: 'Fair price. ' }[w.verdict.call] || '') + w.verdict.why));
+    if (w.status === 'bought' && typeof w.boughtPrice === 'number') li.append(el('p', 'sub', `Paid ${fmt(w.boughtPrice, cur)}` + (w.protectUntil ? `; watching for a price drop until ${w.protectUntil} so you can ask for the difference.` : '.')));
     if (Array.isArray(w.offers) && w.offers.length) {
       const ul = el('ul', 'offers'); ul.setAttribute('aria-label', 'Prices by store, cheapest first');
       w.offers.slice(0, 5).forEach((o, i) => {

@@ -3,6 +3,7 @@
 
 Usage:
     python3 update_watch.py watch.json reading.json [settings.json] > updated.json
+    python3 update_watch.py --verdict watch.json       buy now or wait, from the watch's history
 
 watch.json    the `watches/<id>` document from the dashboard
 reading.json  {"offers": [
@@ -32,6 +33,12 @@ event:
   no-change      nothing worth telling
   out-of-stock   no store has it in stock
   failed         check failed (3 in a row -> status needs-attention)
+  back-in-stock  was out of stock everywhere, now a store has it
+  price-adjust   bought watch inside its price-protection window (protectUntil) and the best price
+                 is at least 1% under what the user paid (boughtPrice): ask the store for the difference
+
+Every result also carries "verdict" once there is history: {"call": "buy" | "wait" | "fair" | "unknown",
+"why": one line}, from where today's price sits against the lowest and the 90-day median.
 
 history keeps the last 90 best prices as {"t", "p", "s": store}. A watch already alerting only
 fires again when the price falls at least 1% further, so daily checks don't repeat themselves.
@@ -66,6 +73,25 @@ def money(cur, v):
     return f"{cur} {v:,.2f}".strip()
 
 
+def verdict(w, now=None):
+    """Buy now or wait, from dated history only. Never invents a trend."""
+    hist = [h for h in w.get("history") or [] if isinstance(h.get("p"), (int, float))]
+    price = w.get("price")
+    cur = w.get("currency") or ""
+    if not isinstance(price, (int, float)) or len(hist) < 3:
+        return {"call": "unknown", "why": "Not enough price history yet to judge; check again in a week or two."}
+    low = min(min(h["p"] for h in hist), w.get("lowest") or float("inf"))
+    recent = sorted(h["p"] for h in hist[-90:])
+    med = recent[len(recent) // 2]
+    low_at = next((h.get("t", "")[:10] for h in reversed(hist) if h["p"] == low), "")
+    if price <= low * 1.03:
+        return {"call": "buy", "why": f"{money(cur, price)} is at or within 3% of the lowest tracked ({money(cur, low)})."}
+    if price > med * 1.05:
+        return {"call": "wait", "why": f"{money(cur, price)} is above its usual {money(cur, med)}; it was {money(cur, low)}"
+                + (f" on {low_at}" if low_at else "") + "."}
+    return {"call": "fair", "why": f"{money(cur, price)} is about its usual price ({money(cur, med)}); the lowest tracked was {money(cur, low)}."}
+
+
 def normalise(w, r):
     offers = r.get("offers")
     if offers is None and r.get("price") is not None:  # old single-store reading
@@ -86,6 +112,9 @@ def normalise(w, r):
 
 
 def main(argv):
+    if len(argv) == 2 and argv[0] == "--verdict":
+        print(json.dumps(verdict(load(argv[1])), ensure_ascii=False))
+        return 0
     if len(argv) < 2:
         print(__doc__)
         return 1
@@ -115,6 +144,7 @@ def main(argv):
         w["note"] = r["note"]
     else:
         w.pop("note", None)
+    was_out = w.get("inStock") is False or w.get("status") == "out-of-stock"
     if not in_stock:
         w["inStock"] = False
         if w.get("status") not in ("paused", "bought"):
@@ -132,7 +162,17 @@ def main(argv):
     where = f"{best['store']}" + (f" ({best['url']})" if best["url"] else "")
     others = len(in_stock) - 1
 
-    if w.get("status") in ("paused", "bought"):
+    if w.get("status") == "bought":
+        paid, until = w.get("boughtPrice"), str(w.get("protectUntil") or "")
+        if isinstance(paid, (int, float)) and until >= now[:10] and best["landed"] <= paid * 0.99:
+            last = w.get("adjustAlertedAt")
+            if not (isinstance(last, (int, float)) and best["landed"] > last * 0.99):
+                w["adjustAlertedAt"] = best["landed"]
+                return out(w, "price-adjust", f"{name} is now {money(cur, best['landed'])} at {where}, "
+                           f"{money(cur, paid - best['landed'])} under the {money(cur, paid)} you paid. Ask "
+                           f"{w.get('boughtAt') or 'the store'} for a price adjustment before {until}.")
+        return out(w, "no-change", "")
+    if w.get("status") == "paused":
         return out(w, "no-change", "")
     if prev is None:
         w["status"] = "watching"
@@ -171,6 +211,8 @@ def main(argv):
                        f"Getting the cart ready; nothing is ordered until you say yes.")
         return out(w, kind, f"{name} is {money(cur, best['landed'])} at {where}, {why}.")
 
+    if was_out:
+        return out(w, "back-in-stock", f"{name} is back in stock: {money(cur, best['landed'])} at {where}.")
     if was_alerting:
         w["status"] = "watching"
         w.pop("alertedAt", None)
@@ -180,7 +222,10 @@ def main(argv):
 
 
 def out(doc, event, message):
-    print(json.dumps({"doc": doc, "event": event, "message": message}, ensure_ascii=False))
+    res = {"doc": doc, "event": event, "message": message}
+    if doc.get("history"):
+        res["verdict"] = doc["verdict"] = verdict(doc)
+    print(json.dumps(res, ensure_ascii=False))
     return 0
 
 

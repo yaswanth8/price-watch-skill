@@ -1,6 +1,6 @@
 # Price watch: a Claude skill
 
-Version 1.1.0 · [Changelog](CHANGELOG.md)
+Version 1.2.0 · [Changelog](CHANGELOG.md)
 
 Type the skill name and a product. Claude finds the lowest price across the top stores and shows each store's price, star rating, stock and a buy link. If you want, it then keeps watching and tells you when the price drops.
 
@@ -29,6 +29,9 @@ Sony WH-1000XM5 (Black, new). Lowest today: $279.99 at Target.
   - On plans with artifacts, your products go on a live **Price Watch dashboard** that shows each store's price, the trend and buy links.
   - Where Claude can schedule tasks, it checks daily.
   - Elsewhere, just say "check my price watch".
+- **Buy now or wait?** Each check says whether today's price is a good one, fair, or worth waiting on, from the product's own price history.
+- **Back-in-stock alerts.** Sold out everywhere? You hear when a store has it again.
+- **Price protection after you buy.** Tell it what you paid and where; until the return or adjustment deadline it watches for a lower price so you can ask the store for the difference.
 - **Buy, safely.** Only from stores you allow, under a spending cap you set. Prices are compared including shipping and tax, and the cart is checked so nothing is added twice. **No order is ever placed without your live "yes"** after Claude shows the full summary.
 - **Exact matches only.** Same model number, variant and condition (new) at every store. It skips unknown sites and suspiciously cheap listings.
 
@@ -62,3 +65,11 @@ price-watch/
 Once per chat the skill reads this repo's `price-watch/VERSION` file (a few bytes). If a newer version is out, it adds one line to its reply with the download link; re-upload the new zip to update. Nothing else is sent anywhere.
 
 No card numbers, passwords or other secrets are stored anywhere.
+
+## Development
+
+```
+python3 -m unittest discover tests -v   # script tests
+python3 tools/build.py                  # rebuild dist/price-watch.zip and .skill
+python3 tools/build.py --check          # CI: VERSION, SKILL.md, CHANGELOG and dist agree
+```
