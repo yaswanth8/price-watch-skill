@@ -1,6 +1,6 @@
 # Price watch: a Claude skill
 
-Version 1.2.0 · [Changelog](CHANGELOG.md)
+Version 1.3.0 · [Changelog](CHANGELOG.md)
 
 Type the skill name and a product. Claude finds the lowest price across the top stores and shows each store's price, star rating, stock and a buy link. If you want, it then keeps watching and tells you when the price drops.
 
@@ -24,6 +24,7 @@ Sony WH-1000XM5 (Black, new). Lowest today: $279.99 at Target.
 | Best Buy | $329.99 | free     | 4.7★ (3.4k) | yes      | link |
 ```
 
+- **The real cost.** Coupons, shipping, member-only prices, cashback and pack size are worked in, so a "cheaper" listing that isn't doesn't win.
 - **Works on every Claude plan, including Free.** All it needs is web search. It uses at most two searches and three page opens per lookup, so it stays cheap on tokens and messages.
 - **Watch and alert.** You don't have to pick a target price: by default you hear about every new low.
   - On plans with artifacts, your products go on a live **Price Watch dashboard** that shows each store's price, the trend and buy links.

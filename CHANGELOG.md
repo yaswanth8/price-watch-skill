@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+- **Real cost**: coupons, shipping, member prices, cashback and gift cards on each offer. `update_watch.py --compare` shows what you pay today, the cost after rewards, and the price per unit for different pack sizes.
+- **Memberships**: a Costco or Prime price only wins if you have that membership (`settings.memberships`).
+- New tests, 1 new eval.
+
 ## 1.2.0 (2026-12-10)
 - **Buy now or wait**: every check returns a `verdict` (buy / fair / wait / unknown) from the watch's own price history; `update_watch.py --verdict` answers "is this a good price?". Shown on the dashboard.
 - **Back-in-stock alerts**: a new `back-in-stock` event when an out-of-stock watch is available again.
