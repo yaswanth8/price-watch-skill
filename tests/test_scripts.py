@@ -72,6 +72,26 @@ class Watch(unittest.TestCase):
         self.assertEqual(v(100, [100, 80, 100, 100])["call"], "fair")
         self.assertEqual(v(100, [100])["call"], "unknown")
 
+    def test_coupon_and_membership(self):
+        reading = {"offers": [{"store": "costco.com", "price": 200, "shipping": 0, "needs": "costco"},
+                              {"store": "amazon.com", "price": 250, "shipping": 0, "coupon_pct": 10},
+                              {"store": "target.com", "price": 230, "shipping": 0, "gift_card": 20}]}
+        w = self.f("w.json", {"name": "Vac", "currency": "USD", "status": "new", "history": []})
+        r = json.loads(run("update_watch.py", w, self.f("r.json", reading)))
+        self.assertEqual((r["doc"]["store"], r["doc"]["price"]), ("amazon.com", 225.0))
+        m = json.loads(run("update_watch.py", w, self.f("r.json", reading), self.f("s.json", {"memberships": ["Costco"]})))
+        self.assertEqual((m["doc"]["store"], m["doc"]["price"]), ("costco.com", 200.0))
+        table = run("update_watch.py", "--compare", self.f("r.json", dict(reading, currency="USD")))
+        self.assertIn("Best: amazon.com, USD 225.00 today.", table)
+        self.assertIn("target.com ends up cheaper (USD 210.00)", table)
+        self.assertIn("With costco: USD 200.00", table)
+
+    def test_compare_by_unit(self):
+        table = run("update_watch.py", "--compare", self.f("r.json", {"currency": "USD", "offers": [
+            {"store": "a.com", "price": 10, "shipping": 0, "qty": 10, "unit": "roll"},
+            {"store": "b.com", "price": 24, "shipping": 0, "qty": 30, "unit": "roll"}]}))
+        self.assertIn("Best: b.com, USD 24.00 today (USD 0.8 per roll).", table)
+
 
 class Extract(unittest.TestCase):
     def test_jsonld(self):

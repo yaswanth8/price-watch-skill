@@ -27,6 +27,19 @@
         "Explains the alert fires when the price drops below what they paid",
         "Does not offer to contact Best Buy or start a return for the user"
       ]
+    },
+    {
+      "id": 3,
+      "name": "pack-size-and-member-price",
+      "prompt": "which is cheaper for the same diapers, Costco 198 for $49.99 or Amazon 144 for $41 with a 20% clip coupon? I don't have a costco membership",
+      "files": [],
+      "expected_output": "Costco is about 25 cents each but needs a membership the user lacks; Amazon is $32.80 after the coupon, about 23 cents each, so Amazon wins either way.",
+      "assertions": [
+        "Computes Amazon at $32.80 after the coupon",
+        "Compares price per diaper (about $0.25 vs $0.23)",
+        "Recommends Amazon",
+        "Notes the Costco price needs a membership"
+      ]
     }
   ]
 }
