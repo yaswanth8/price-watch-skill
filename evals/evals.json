@@ -40,6 +40,19 @@
         "Recommends Amazon",
         "Notes the Costco price needs a membership"
       ]
+    },
+    {
+      "id": 4,
+      "name": "basket",
+      "prompt": "I need a mouse, a usb-c cable and a webcam. what's the cheapest way to buy all three?",
+      "expected_output": "Prices each at the same stores, compares the best split (with shipping) against one store, and recommends one store unless the split saves real money.",
+      "files": [],
+      "assertions": [
+        "Includes shipping in the totals",
+        "Compares a split with a single store",
+        "Gives buy links",
+        "Keeps to about 2 searches per item"
+      ]
     }
   ]
 }

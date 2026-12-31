@@ -4,6 +4,7 @@
 Usage:
     python3 update_watch.py watch.json reading.json [settings.json] > updated.json
     python3 update_watch.py --verdict watch.json       buy now or wait, from the watch's history
+    python3 update_watch.py --basket basket.json       several items: cheapest split across stores against one-stop shopping
     python3 update_watch.py --compare reading.json [settings.json]
                                                        Markdown table of the real cost at each store
 
@@ -17,8 +18,11 @@ reading.json  {"offers": [
               Optional per offer: "coupon": 20 or "coupon_pct": 10 (money off at checkout, seen on the
               page), "needs": "costco" (membership or store card the price requires), "cashback_pct": 5,
               "gift_card": 25 (value that comes later), "qty": 24 and "unit": "can" (pack size).
+              "confirmed": true when you opened the page and checked a price that looked too low.
               A check that found nothing: {"offers": [], "error": "why"}.
               Old single-store form {"price": .., "in_stock": .., "shipping": ..} still works.
+basket.json   {"currency": "USD", "items": [{"name": "Monitor", "qty": 1, "offers": [offers as above]}],
+               "shipping": {"bestbuy.com": {"fee": 5.99, "freeOver": 35}}}   shipping is per store order, optional
 settings.json the `meta/settings` document (maxPerOrder, allowedStores, currency,
               memberships: ["costco", "prime"]), optional
 
@@ -29,7 +33,9 @@ known) among in-stock offers the user can actually get (a price that "needs" a m
 have not listed never wins). Cashback and gift cards arrive later, so they only lower "net". `offers` keeps every store's offer, cheapest first, with its buy link.
 
 event:
-  first          first check: report the best price and where to buy
+  first          first check: report the best price and where to buy (a target already met is a hit)
+  check-price    the best price is under 60% of what this item has cost: open the page and check the model,
+                 condition and seller. Nothing is recorded; run again with "confirmed": true if it is real
   hit            best offer is at or under the user's target
   new-low        no target set, and the best offer beat the lowest price seen so far by at least 1%
   hit-buy        hit / new-low on a watch in buy mode, at an allowed store, under the cap:
@@ -51,6 +57,7 @@ history keeps the last 90 best prices as {"t", "p", "s": store}. A watch already
 fires again when the price falls at least 1% further, so daily checks don't repeat themselves.
 """
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -99,6 +106,16 @@ def verdict(w, now=None):
     return {"call": "fair", "why": f"{money(cur, price)} is about its usual price ({money(cur, med)}); the lowest tracked was {money(cur, low)}."}
 
 
+def price_of(v):
+    """A price as a number, also from "$1,299.00"."""
+    if isinstance(v, str):
+        try:
+            v = float(re.sub(r"[^\d.]", "", v))
+        except ValueError:
+            return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
 def num(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else 0.0
 
@@ -112,14 +129,18 @@ def normalise(w, r, s=None):
                    "seller": r.get("seller"), "condition": r.get("condition")}]
     out = []
     for o in offers or []:
-        if not isinstance(o.get("price"), (int, float)):
+        o = dict(o, price=price_of(o.get("price")))
+        if o["price"] is None:
             continue
         url = o.get("url") if str(o.get("url") or "").startswith("https://") else None
         coupon = min(num(o.get("coupon")) + float(o["price"]) * num(o.get("coupon_pct")) / 100, float(o["price"]))
         landed = float(o["price"]) - coupon + float(o.get("shipping") or 0) + float(o.get("tax") or 0)
         later = (float(o["price"]) - coupon) * num(o.get("cashback_pct")) / 100 + num(o.get("gift_card"))
         needs = str(o.get("needs") or "").strip()
-        extra = {}
+        extra = {"confirmed": True} if o.get("confirmed") else {}
+        want = str(w.get("condition") or "").lower()
+        if want and (o.get("condition") or want).lower() != want:
+            continue  # refurbished or used is a different product
         if coupon:
             extra["coupon"] = round(coupon, 2)
         if later:
@@ -167,7 +188,62 @@ def compare(r, s):
     return "\n".join(lines)
 
 
+def basket(b, s=None):
+    """Cheapest way to buy several things: the best store for each item, and the best single store."""
+    fees, items = b.get("shipping") or {}, []
+    for it in b.get("items") or []:
+        qty = int(num(it.get("qty")) or 1)
+        by = {}
+        for o in normalise({"condition": "new"}, it, s):
+            if o["inStock"] is not False and not o.get("locked"):
+                by.setdefault(o["store"], round(o["landed"] * qty, 2))
+        items.append({"name": it.get("name"), "by": by})
+    missing = [i["name"] for i in items if not i["by"]]
+    items = [i for i in items if i["by"]]
+
+    def total(pick):
+        sums = {}
+        for i, st in zip(items, pick):
+            sums[st] = sums.get(st, 0) + i["by"][st]
+        ship = sum(num(fees.get(st, {}).get("fee")) for st, v in sums.items()
+                   if fees.get(st) and not (num(fees[st].get("freeOver")) and v >= num(fees[st]["freeOver"])))
+        return round(sum(sums.values()) + ship, 2)
+
+    stores = sorted({st for i in items for st in i["by"]})
+    single = sorted((total([st] * len(items)), st) for st in stores if all(st in i["by"] for i in items))
+    pick = [min(i["by"], key=i["by"].get) for i in items]
+    improved = True
+    while improved and items:  # move one item, or empty one store, while that lowers the total with shipping
+        improved = False
+        tries = [pick[:k] + [st] + pick[k + 1:] for k, i in enumerate(items) for st in i["by"]]
+        tries += [[(to if p == frm and to in i["by"] else p) for p, i in zip(pick, items)] for frm in set(pick) for to in stores]
+        best = min(tries, key=total)
+        if total(best) < total(pick) - 0.004:
+            pick, improved = best, True
+    if single and items and single[0][0] <= total(pick):
+        pick = [single[0][1]] * len(items)
+    return {"currency": b.get("currency") or "", "split": {"total": total(pick) if items else 0, "items": [{"name": i["name"], "store": p, "cost": i["by"][p]} for i, p in zip(items, pick)]},
+            "oneStore": {"store": single[0][1], "total": single[0][0]} if single else None, "missing": missing}
+
+
+def basket_md(r):
+    cur, sp, one = r["currency"], r["split"], r["oneStore"]
+    if not sp["items"]:
+        return "No prices to compare."
+    n = len({i["store"] for i in sp["items"]})
+    out = [f"Cheapest: {money(cur, sp['total'])} from {n} store{'s' if n != 1 else ''}, shipping included where known.", "", "| Item | Store | Cost |", "|---|---|---:|"]
+    out += [f"| {i['name']} | {i['store']} | {money(cur, i['cost'])} |" for i in sp["items"]]
+    if n > 1:
+        out += ["", f"All from {one['store']}: {money(cur, one['total'])}, {money(cur, one['total'] - sp['total'])} more for one order." if one else "No single store has everything."]
+    if r["missing"]:
+        out += ["", f"No price found: {', '.join(r['missing'])}."]
+    return "\n".join(out)
+
+
 def main(argv):
+    if len(argv) >= 2 and argv[0] == "--basket":
+        print(basket_md(basket(load(argv[1]), load(argv[2]) if len(argv) > 2 else {})))
+        return 0
     if len(argv) >= 2 and argv[0] == "--compare":
         print(compare(load(argv[1]), load(argv[2]) if len(argv) > 2 else {}))
         return 0
@@ -197,6 +273,7 @@ def main(argv):
         return out(w, "failed", f"Couldn't read prices for {name}: {w['note']}")
 
     w["fails"] = 0
+    before = w.get("offers")
     w["offers"] = offers[:OFFERS_CAP]
     in_stock = [o for o in offers if o["inStock"] is not False and not o.get("locked")]
     if r.get("note"):
@@ -214,6 +291,11 @@ def main(argv):
 
     best = in_stock[0]
     hist = list(w.get("history") or [])
+    past = sorted(h["p"] for h in hist if isinstance(h.get("p"), (int, float)))
+    if past and best["landed"] < 0.6 * past[len(past) // 2] and not best.get("confirmed"):
+        w["offers"] = before or []
+        return out(w, "check-price", f"{money(cur, best['landed'])} at {best['store']} for {name} looks too low (usually about "
+                   f"{money(cur, past[len(past) // 2])}). Check the model, condition and seller on the page before trusting it.")
     prev = hist[-1]["p"] if hist else None
     prev_low = w.get("lowest") if isinstance(w.get("lowest"), (int, float)) else (min(h["p"] for h in hist) if hist else None)
     hist.append({"t": now, "p": best["landed"], "s": best["store"]})
@@ -235,12 +317,12 @@ def main(argv):
         return out(w, "no-change", "")
     if w.get("status") == "paused":
         return out(w, "no-change", "")
-    if prev is None:
+    target = w.get("target") if isinstance(w.get("target"), (int, float)) else None
+    if prev is None and not (target is not None and best["landed"] <= target):
         w["status"] = "watching"
         return out(w, "first", f"Best price for {name}: {money(cur, best['landed'])} at {where}"
                    + (f", lowest of {len(in_stock)} stores." if others else "."))
 
-    target = w.get("target") if isinstance(w.get("target"), (int, float)) else None
     was_alerting = w.get("status") in ("alert", "cart-ready")
     if w.get("status") in (None, "new", "out-of-stock", "needs-attention"):
         w["status"] = "watching"
