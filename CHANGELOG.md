@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 (2026-12-31)
+- **Several items at once**: `update_watch.py --basket` finds the cheapest split across stores with shipping, against buying it all at one store.
+- **Check-price event**: a price under 60% of the usual (wrong model, used, or a misread page) is held for a second look instead of being announced or saved as the new low.
+- **Fixed**: the first check already under target was reported as "started", not a hit; refurbished offers could win a watch for a new item; "$299.00" was not read as a price.
+- Shorter instructions; 5 back-test cases in `tests/test_backtest.py`, 1 new eval.
+
 ## 1.3.0 (2026-12-24)
 - **Real cost**: coupons, shipping, member prices, cashback and gift cards on each offer. `update_watch.py --compare` shows what you pay today, the cost after rewards, and the price per unit for different pack sizes.
 - **Memberships**: a Costco or Prime price only wins if you have that membership (`settings.memberships`).
